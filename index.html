@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SG AssetMap — Municipal Asset Management</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Barlow:wght@300;400;500;600&family=Barlow+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ── DESIGN SYSTEM ── */
+:root {
+  --void:#060a0f;
+  --base:#0a1018;
+  --surface:#0e1720;
+  --raised:#131f2e;
+  --card:#182538;
+  --line:#1e3045;
+  --line2:#274260;
+  --t1:#e8f0fc;
+  --t2:#8ba8cc;
+  --t3:#3d5c80;
+  --t4:#1e3a55;
+  --accent:#00c2ff;
+  --accent2:#0086c9;
+  --accent-glow:rgba(0,194,255,.18);
+  --green:#00d68f;
+  --green-glow:rgba(0,214,143,.15);
+  --amber:#ffb340;
+  --amber-glow:rgba(255,179,64,.15);
+  --red:#ff4757;
+  --red-glow:rgba(255,71,87,.15);
+  --purple:#a78bfa;
+  --teal:#2dd4bf;
+  --orange:#fb923c;
+  --hdr:52px;
+  --panel-w:320px;
+  --bot-h:56px;
+  --r:10px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;font-family:'Barlow',sans-serif;background:var(--void);color:var(--t1);overflow:hidden;user-select:none}
+
+/* ── HEADER ── */
+#hdr{
+  height:var(--hdr);background:var(--surface);
+  border-bottom:1px solid var(--line);
+  display:flex;align-items:center;padding:0 12px;gap:10px;
+  z-index:600;position:relative;flex-shrink:0;
+}
+.hlogo{
+  width:34px;height:34px;border-radius:8px;
+  background:linear-gradient(135deg,var(--accent2),var(--accent));
+  display:flex;align-items:center;justify-content:center;
+  font-size:16px;flex-shrink:0;box-shadow:0 0 12px var(--accent-glow);
+}
+.htitle{
+  font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;
+  color:#fff;letter-spacing:.5px;line-height:1;
+}
+.hsub{font-size:10px;color:var(--t3);letter-spacing:.8px;text-transform:uppercase;margin-top:1px}
+.hright{margin-left:auto;display:flex;align-items:center;gap:7px}
+.hpill{
+  display:flex;align-items:center;gap:5px;padding:4px 10px;
+  border-radius:20px;font-size:10px;font-weight:600;
+  letter-spacing:.5px;text-transform:uppercase;border:1px solid;
+}
+.hp-live{background:var(--green-glow);border-color:rgba(0,214,143,.35);color:var(--green)}
+.hp-count{background:var(--accent-glow);border-color:rgba(0,194,255,.3);color:var(--accent)}
+.ldot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:lp 2s infinite}
+@keyframes lp{0%,100%{opacity:1}50%{opacity:.2}}
+.hbtn{
+  width:32px;height:32px;border-radius:8px;border:1px solid var(--line2);
+  background:var(--raised);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;color:var(--t2);font-size:14px;transition:all .15s;flex-shrink:0;
+}
+.hbtn:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── APP BODY ── */
+#app{height:calc(100vh - var(--hdr));display:flex;flex-direction:column}
+#main{flex:1;display:flex;overflow:hidden;min-height:0;position:relative}
+
+/* ── MAP ── */
+#map{position:absolute;inset:0;z-index:1}
+
+/* ── LEFT PANEL ── */
+#lpanel{
+  position:absolute;left:0;top:0;bottom:0;width:var(--panel-w);
+  background:var(--surface);border-right:1px solid var(--line);
+  display:flex;flex-direction:column;z-index:200;
+  transition:transform .3s cubic-bezier(.4,0,.2,1);
+  box-shadow:4px 0 20px rgba(0,0,0,.4);
+}
+#lpanel.hidden{transform:translateX(-100%)}
+
+/* ── RIGHT PANEL ── */
+#rpanel{
+  position:absolute;right:0;top:0;bottom:0;width:var(--panel-w);
+  background:var(--surface);border-left:1px solid var(--line);
+  display:flex;flex-direction:column;z-index:200;
+  transition:transform .3s cubic-bezier(.4,0,.2,1);
+  box-shadow:-4px 0 20px rgba(0,0,0,.4);
+}
+#rpanel.hidden{transform:translateX(100%)}
+
+/* ── MAP FLOATING CONTROLS ── */
+.map-fab{
+  position:absolute;z-index:300;display:flex;flex-direction:column;gap:6px;
+}
+#fab-left{top:10px;left:10px}
+#fab-right{top:10px;right:10px}
+#fab-bottom{bottom:16px;right:10px}
+.fab-btn{
+  width:38px;height:38px;border-radius:var(--r);
+  background:rgba(10,16,24,.88);backdrop-filter:blur(8px);
+  border:1px solid var(--line2);display:flex;align-items:center;
+  justify-content:center;cursor:pointer;color:var(--t2);font-size:15px;
+  transition:all .15s;box-shadow:0 2px 10px rgba(0,0,0,.4);
+}
+.fab-btn:hover,.fab-btn.act{border-color:var(--accent);color:var(--accent);background:rgba(0,194,255,.08)}
+.fab-btn.act{box-shadow:0 0 10px var(--accent-glow)}
+
+/* ── SEARCH BAR (floating) ── */
+#searchbar{
+  position:absolute;top:10px;left:50%;transform:translateX(-50%);
+  z-index:300;width:min(320px,calc(100vw - 120px));
+}
+.search-inner{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(10,16,24,.9);backdrop-filter:blur(10px);
+  border:1px solid var(--line2);border-radius:var(--r);
+  padding:0 12px;height:38px;
+  transition:border-color .15s;
+}
+.search-inner:focus-within{border-color:var(--accent)}
+.search-icon{color:var(--t3);font-size:13px;flex-shrink:0}
+#search-input{
+  flex:1;background:transparent;border:none;outline:none;
+  color:var(--t1);font-family:'Barlow',sans-serif;font-size:13px;
+}
+#search-input::placeholder{color:var(--t3)}
+#search-clear{color:var(--t3);cursor:pointer;font-size:12px;display:none}
+#search-results{
+  background:rgba(10,16,24,.96);backdrop-filter:blur(10px);
+  border:1px solid var(--line2);border-radius:var(--r);
+  margin-top:4px;overflow:hidden;display:none;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);
+}
+.sres-item{
+  padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--line);
+  font-size:12px;transition:background .1s;
+  display:flex;align-items:center;gap:8px;
+}
+.sres-item:last-child{border-bottom:none}
+.sres-item:hover{background:rgba(0,194,255,.07)}
+.sres-icon{font-size:14px;flex-shrink:0}
+.sres-name{font-weight:600;color:var(--t1)}
+.sres-meta{font-size:10px;color:var(--t3);margin-top:1px}
+
+/* ── PANEL HEADER ── */
+.pnl-hdr{
+  padding:12px 14px 10px;border-bottom:1px solid var(--line);flex-shrink:0;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.pnl-title{
+  font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;
+  color:#fff;letter-spacing:.5px;text-transform:uppercase;
+}
+.pnl-close{
+  width:26px;height:26px;border-radius:7px;border:1px solid var(--line2);
+  background:var(--raised);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;color:var(--t3);font-size:11px;transition:all .15s;flex-shrink:0;
+}
+.pnl-close:hover{border-color:var(--red);color:var(--red)}
+
+/* ── TABS ── */
+.tabs{display:flex;border-bottom:1px solid var(--line);flex-shrink:0}
+.tab{
+  flex:1;padding:9px 4px;font-size:10px;font-weight:600;text-align:center;
+  color:var(--t3);cursor:pointer;border-bottom:2px solid transparent;
+  transition:all .15s;letter-spacing:.5px;text-transform:uppercase;
+  font-family:'Barlow Condensed',sans-serif;
+}
+.tab.act{color:var(--accent);border-bottom-color:var(--accent)}
+.tb{flex:1;overflow-y:auto;display:none}
+.tb.act{display:block}
+
+/* ── SECTION LABEL ── */
+.sec-lbl{
+  font-family:'Barlow Condensed',sans-serif;font-size:9px;font-weight:700;
+  letter-spacing:1.5px;text-transform:uppercase;color:var(--t4);
+  padding:10px 12px 5px;
+  display:flex;align-items:center;gap:6px;
+}
+.sec-lbl::after{content:'';flex:1;height:1px;background:var(--line)}
+
+/* ── ASSET TYPE FILTERS ── */
+.filter-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 10px}
+.fchip{
+  display:flex;align-items:center;gap:7px;padding:8px 10px;
+  background:var(--raised);border:1px solid var(--line);border-radius:8px;
+  cursor:pointer;transition:all .15s;position:relative;overflow:hidden;
+}
+.fchip.on{border-color:var(--chip-c);background:rgba(var(--chip-rgb),.12)}
+.fchip.on .fchip-dot{box-shadow:0 0 6px var(--chip-c)}
+.fchip-dot{
+  width:10px;height:10px;border-radius:50%;flex-shrink:0;
+  background:var(--chip-c);transition:box-shadow .15s;
+}
+.fchip-lbl{font-size:11px;font-weight:600;color:var(--t2);flex:1}
+.fchip-count{
+  font-family:'Barlow Condensed',monospace;font-size:11px;font-weight:700;
+  color:var(--chip-c);
+}
+
+/* ── STATS CARDS ── */
+.stat-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px 10px}
+.stat-card{
+  background:var(--raised);border:1px solid var(--line);border-radius:8px;
+  padding:10px 11px;
+}
+.stat-val{
+  font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;
+  color:var(--t1);line-height:1;
+}
+.stat-lbl{font-size:9px;color:var(--t3);text-transform:uppercase;letter-spacing:.7px;margin-top:3px}
+.stat-bar{height:3px;background:var(--line);border-radius:2px;margin-top:6px;overflow:hidden}
+.stat-fill{height:100%;border-radius:2px;transition:width .6s}
+
+/* ── ASSET LIST ── */
+.asset-list{padding:6px 8px}
+.asset-item{
+  display:flex;align-items:center;gap:9px;padding:9px 10px;
+  background:var(--raised);border:1px solid var(--line);border-radius:8px;
+  margin-bottom:4px;cursor:pointer;transition:all .15s;
+}
+.asset-item:hover{border-color:var(--line2);background:var(--card)}
+.asset-item.selected{border-color:var(--accent);background:rgba(0,194,255,.07)}
+.ai-icon{font-size:18px;flex-shrink:0;width:28px;text-align:center}
+.ai-body{flex:1;min-width:0}
+.ai-name{font-size:12px;font-weight:600;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-meta{font-size:10px;color:var(--t3);margin-top:1px}
+.ai-badge{
+  padding:2px 7px;border-radius:6px;font-size:9px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.4px;flex-shrink:0;
+}
+.badge-ok{background:var(--green-glow);border:1px solid rgba(0,214,143,.3);color:var(--green)}
+.badge-warn{background:var(--amber-glow);border:1px solid rgba(255,179,64,.3);color:var(--amber)}
+.badge-crit{background:var(--red-glow);border:1px solid rgba(255,71,87,.3);color:var(--red)}
+.badge-plan{background:rgba(167,139,250,.12);border:1px solid rgba(167,139,250,.3);color:var(--purple)}
+
+/* ── DETAIL PANEL ── */
+.det-hero{
+  padding:14px 12px 10px;border-bottom:1px solid var(--line);
+}
+.det-icon{font-size:28px;margin-bottom:8px}
+.det-name{
+  font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;
+  color:#fff;letter-spacing:.3px;margin-bottom:3px;
+}
+.det-addr{font-size:11px;color:var(--t3);margin-bottom:8px}
+.det-status{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:4px 11px;border-radius:7px;font-size:10px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.5px;
+}
+.det-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 12px}
+.det-kv{background:var(--raised);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
+.det-kv-l{font-size:8px;color:var(--t3);text-transform:uppercase;letter-spacing:.7px;margin-bottom:3px}
+.det-kv-v{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:600;color:var(--t1)}
+.det-actions{display:flex;gap:6px;padding:6px 12px 10px}
+.dact-btn{
+  flex:1;padding:9px;border-radius:8px;border:1px solid;
+  font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:.3px;text-transform:uppercase;cursor:pointer;transition:all .15s;
+  display:flex;align-items:center;justify-content:center;gap:5px;
+}
+.dact-primary{
+  background:var(--accent2);border-color:var(--accent);color:#fff;
+}
+.dact-primary:hover{background:var(--accent)}
+.dact-secondary{
+  background:transparent;border-color:var(--line2);color:var(--t2);
+}
+.dact-secondary:hover{border-color:var(--accent);color:var(--accent)}
+
+/* ── MAINTENANCE TIMELINE ── */
+.timeline{padding:6px 12px 10px}
+.tl-item{
+  display:flex;gap:10px;padding:7px 0;
+  border-bottom:1px solid var(--line);
+}
+.tl-item:last-child{border-bottom:none}
+.tl-dot-wrap{display:flex;flex-direction:column;align-items:center;width:16px;flex-shrink:0;padding-top:3px}
+.tl-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.tl-line{flex:1;width:1px;background:var(--line);margin-top:3px}
+.tl-body{flex:1}
+.tl-title{font-size:12px;font-weight:600;color:var(--t1)}
+.tl-date{font-size:10px;color:var(--t3);margin-top:1px}
+.tl-note{font-size:10px;color:var(--t2);margin-top:2px;line-height:1.4}
+
+/* ── LAYER TOGGLES ── */
+.layer-list{padding:6px 10px}
+.ltog{
+  display:flex;align-items:center;gap:10px;padding:8px 10px;
+  background:var(--raised);border:1px solid var(--line);border-radius:8px;
+  margin-bottom:4px;cursor:pointer;transition:all .15s;
+}
+.ltog:hover{border-color:var(--line2)}
+.ltog-ico{font-size:16px;flex-shrink:0;width:22px;text-align:center}
+.ltog-name{font-size:12px;font-weight:600;color:var(--t2);flex:1}
+.ltog-count{font-family:'Barlow Condensed',monospace;font-size:11px;color:var(--t3)}
+.sw{
+  width:34px;height:19px;background:var(--line);border-radius:10px;
+  position:relative;cursor:pointer;transition:background .2s;flex-shrink:0;
+}
+.sw.on{background:var(--accent2)}
+.sw::after{
+  content:'';position:absolute;width:13px;height:13px;background:#fff;
+  border-radius:50%;top:3px;left:3px;transition:left .2s;
+  box-shadow:0 1px 3px rgba(0,0,0,.3);
+}
+.sw.on::after{left:18px}
+
+/* ── LEGEND ── */
+.legend-wrap{padding:6px 10px 10px}
+.leg-item{
+  display:flex;align-items:center;gap:8px;padding:5px 0;
+  font-size:11px;color:var(--t2);
+}
+.leg-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0}
+.leg-sq{width:20px;height:4px;border-radius:2px;flex-shrink:0}
+
+/* ── BOTTOM STATS BAR ── */
+#statsbar{
+  position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
+  z-index:300;display:flex;gap:6px;
+  background:rgba(10,16,24,.9);backdrop-filter:blur(10px);
+  border:1px solid var(--line2);border-radius:var(--r);
+  padding:8px 14px;white-space:nowrap;
+}
+.sbar-item{
+  display:flex;align-items:center;gap:6px;font-size:11px;
+  color:var(--t2);padding:0 8px;border-right:1px solid var(--line);
+}
+.sbar-item:last-child{border-right:none}
+.sbar-val{
+  font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;
+  color:var(--t1);
+}
+.sbar-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ── BOTTOM NAV (mobile) ── */
+#botnav{
+  height:var(--bot-h);background:var(--surface);
+  border-top:1px solid var(--line);display:none;
+  align-items:stretch;flex-shrink:0;z-index:600;
+}
+.bnbtn{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:2px;cursor:pointer;font-size:8px;font-weight:700;text-transform:uppercase;
+  color:var(--t4);background:transparent;border:none;transition:color .15s;
+  letter-spacing:.5px;font-family:'Barlow Condensed',sans-serif;
+}
+.bnbtn.act{color:var(--accent)}
+.bnbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;margin-bottom:1px}
+
+/* ── POPUP ── */
+.leaflet-popup-content-wrapper{
+  background:rgba(9,15,24,.96)!important;color:var(--t1)!important;
+  border:1px solid var(--line2)!important;border-radius:var(--r)!important;
+  box-shadow:0 8px 30px rgba(0,0,0,.6)!important;backdrop-filter:blur(12px)!important;
+}
+.leaflet-popup-tip{background:rgba(9,15,24,.96)!important}
+.leaflet-popup-close-button{color:var(--t2)!important;font-size:18px!important;top:6px!important;right:8px!important}
+.pop-inner{min-width:200px;font-family:'Barlow',sans-serif}
+.pop-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.pop-icon{font-size:22px}
+.pop-title{font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;color:#fff}
+.pop-sub{font-size:10px;color:var(--t3)}
+.pop-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px}
+.pop-kv{background:var(--raised);border-radius:6px;padding:6px 8px}
+.pop-kv-l{font-size:8px;text-transform:uppercase;letter-spacing:.5px;color:var(--t3);margin-bottom:1px}
+.pop-kv-v{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:600}
+.pop-btn{
+  width:100%;padding:8px;background:var(--accent2);border:none;border-radius:7px;
+  color:#fff;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:.3px;text-transform:uppercase;cursor:pointer;transition:opacity .15s;
+}
+.pop-btn:hover{opacity:.85}
+
+/* ── LEAFLET OVERRIDES ── */
+.leaflet-control-zoom{
+  background:rgba(10,16,24,.88)!important;border:1px solid var(--line2)!important;
+  border-radius:var(--r)!important;overflow:hidden!important;backdrop-filter:blur(8px)!important;
+}
+.leaflet-control-zoom a{
+  background:transparent!important;color:var(--t2)!important;border:none!important;
+  border-bottom:1px solid var(--line)!important;width:34px!important;height:34px!important;
+  line-height:34px!important;font-size:16px!important;
+}
+.leaflet-control-zoom-out{border-bottom:none!important}
+.leaflet-control-zoom a:hover{background:rgba(0,194,255,.1)!important;color:var(--accent)!important}
+.leaflet-control-attribution{
+  font-size:9px!important;background:rgba(6,10,15,.7)!important;color:var(--t4)!important;
+}
+.leaflet-control-attribution a{color:var(--t3)!important}
+
+/* ── MOBILE SHEET ── */
+#sheet{
+  display:none;position:fixed;bottom:0;left:0;right:0;z-index:700;
+  background:var(--surface);border-top:1px solid var(--line);
+  border-radius:16px 16px 0 0;max-height:80vh;overflow-y:auto;
+  transform:translateY(100%);
+  transition:transform .32s cubic-bezier(.4,0,.2,1);
+  box-shadow:0 -4px 30px rgba(0,0,0,.6);
+}
+#sheet.open{transform:translateY(0)}
+.sh-handle{width:36px;height:4px;background:var(--line2);border-radius:2px;margin:10px auto 0;cursor:pointer}
+#sheetbody{padding:8px 12px 24px}
+
+/* ── TOAST ── */
+#toast{
+  position:fixed;top:calc(var(--hdr) + 10px);left:50%;transform:translateX(-50%);
+  z-index:900;pointer-events:none;opacity:0;
+  transition:opacity .25s;font-family:'Barlow',sans-serif;
+}
+#toast.show{opacity:1}
+.toast-inner{
+  background:rgba(9,15,24,.95);backdrop-filter:blur(10px);
+  border:1px solid var(--line2);border-radius:var(--r);
+  padding:9px 16px;font-size:12px;color:var(--t1);
+  box-shadow:0 4px 16px rgba(0,0,0,.4);white-space:nowrap;
+  display:flex;align-items:center;gap:7px;
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--line2);border-radius:2px}
+
+/* ── RESPONSIVE ── */
+@media(max-width:768px){
+  #lpanel,#rpanel{display:none!important}
+  #botnav{display:flex}
+  #sheet{display:block}
+  #statsbar{bottom:calc(var(--bot-h) + 10px);font-size:10px;padding:6px 10px}
+  .sbar-val{font-size:14px}
+}
+@media(min-width:769px){
+  #botnav{display:none!important}
+  #sheet{display:none!important}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════ HEADER ══════════ -->
+<header id="hdr">
+  <div class="hlogo">🏗️</div>
+  <div>
+    <div class="htitle">SG AssetMap</div>
+    <div class="hsub">Municipal Asset Management</div>
+  </div>
+  <div class="hright">
+    <div class="hpill hp-live"><div class="ldot"></div>Live</div>
+    <div class="hpill hp-count" id="hdr-count">247 Assets</div>
+    <div class="hbtn" onclick="toggleSearch()" title="Search">🔍</div>
+  </div>
+</header>
+
+<!-- ══════════ TOAST ══════════ -->
+<div id="toast"><div class="toast-inner" id="toast-msg"></div></div>
+
+<!-- ══════════ APP ══════════ -->
+<div id="app">
+  <div id="main">
+
+    <!-- MAP -->
+    <div id="map"></div>
+
+    <!-- FLOATING SEARCH -->
+    <div id="searchbar" style="display:none">
+      <div class="search-inner">
+        <span class="search-icon">🔍</span>
+        <input id="search-input" type="text" placeholder="Search assets, location, ID…" autocomplete="off"/>
+        <span id="search-clear" onclick="clearSearch()">✕</span>
+      </div>
+      <div id="search-results"></div>
+    </div>
+
+    <!-- FAB LEFT — toggle left panel -->
+    <div class="map-fab" id="fab-left">
+      <div class="fab-btn act" id="fab-lpanel" onclick="togglePanel('l')" title="Asset Filters">☰</div>
+    </div>
+
+    <!-- FAB RIGHT — toggle right panel -->
+    <div class="map-fab" id="fab-right">
+      <div class="fab-btn act" id="fab-rpanel" onclick="togglePanel('r')" title="Asset Detail">📋</div>
+    </div>
+
+    <!-- FAB BOTTOM — map tools -->
+    <div class="map-fab" id="fab-bottom">
+      <div class="fab-btn" onclick="map.setView([1.3521,103.8198],13)" title="Reset View">🎯</div>
+      <div class="fab-btn" id="fab-sat" onclick="toggleBasemap()" title="Toggle Basemap">🛰️</div>
+      <div class="fab-btn" onclick="exportView()" title="Export">📤</div>
+    </div>
+
+    <!-- BOTTOM STATS -->
+    <div id="statsbar">
+      <div class="sbar-item">
+        <div class="sbar-dot" style="background:var(--green)"></div>
+        <div><div class="sbar-val" id="sb-ok">0</div><div style="font-size:9px;color:var(--t3)">Operational</div></div>
+      </div>
+      <div class="sbar-item">
+        <div class="sbar-dot" style="background:var(--amber)"></div>
+        <div><div class="sbar-val" id="sb-warn">0</div><div style="font-size:9px;color:var(--t3)">Maintenance</div></div>
+      </div>
+      <div class="sbar-item">
+        <div class="sbar-dot" style="background:var(--red)"></div>
+        <div><div class="sbar-val" id="sb-crit">0</div><div style="font-size:9px;color:var(--t3)">Critical</div></div>
+      </div>
+      <div class="sbar-item">
+        <div class="sbar-dot" style="background:var(--purple)"></div>
+        <div><div class="sbar-val" id="sb-plan">0</div><div style="font-size:9px;color:var(--t3)">Planned</div></div>
+      </div>
+    </div>
+
+    <!-- ══ LEFT PANEL ══ -->
+    <div id="lpanel">
+      <div class="pnl-hdr">
+        <div class="pnl-title">Asset Filters</div>
+        <div class="pnl-close" onclick="togglePanel('l')">✕</div>
+      </div>
+      <div class="tabs">
+        <div class="tab act" onclick="swTab('filter','ft-types')">Types</div>
+        <div class="tab"     onclick="swTab('filter','ft-layers')">Layers</div>
+        <div class="tab"     onclick="swTab('filter','ft-legend')">Legend</div>
+      </div>
+
+      <!-- Types tab -->
+      <div class="tb act" id="ft-types">
+        <div class="sec-lbl">Asset Categories</div>
+        <div class="filter-grid" id="filter-chips"></div>
+        <div class="sec-lbl">Status Overview</div>
+        <div class="stat-row">
+          <div class="stat-card">
+            <div class="stat-val" id="st-total">0</div>
+            <div class="stat-lbl">Total Assets</div>
+            <div class="stat-bar"><div class="stat-fill" style="width:100%;background:var(--accent)"></div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="st-crit2">0</div>
+            <div class="stat-lbl">Need Attention</div>
+            <div class="stat-bar"><div class="stat-fill" id="st-crit-bar" style="width:0%;background:var(--red)"></div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="st-age">12.4</div>
+            <div class="stat-lbl">Avg Age (yrs)</div>
+            <div class="stat-bar"><div class="stat-fill" style="width:62%;background:var(--amber)"></div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-val" id="st-val">$2.1B</div>
+            <div class="stat-lbl">Asset Value</div>
+            <div class="stat-bar"><div class="stat-fill" style="width:78%;background:var(--green)"></div></div>
+          </div>
+        </div>
+        <div class="sec-lbl">Asset List</div>
+        <div class="asset-list" id="asset-list"></div>
+      </div>
+
+      <!-- Layers tab -->
+      <div class="tb" id="ft-layers">
+        <div class="sec-lbl">Map Layers</div>
+        <div class="layer-list" id="layer-list"></div>
+      </div>
+
+      <!-- Legend tab -->
+      <div class="tb" id="ft-legend">
+        <div class="sec-lbl">Asset Status</div>
+        <div class="legend-wrap">
+          <div class="leg-item"><span class="leg-dot" style="background:var(--green)"></span>Operational — Functioning normally</div>
+          <div class="leg-item"><span class="leg-dot" style="background:var(--amber)"></span>Maintenance — Scheduled or in-progress</div>
+          <div class="leg-item"><span class="leg-dot" style="background:var(--red)"></span>Critical — Urgent attention required</div>
+          <div class="leg-item"><span class="leg-dot" style="background:var(--purple)"></span>Planned — Upcoming installation/upgrade</div>
+        </div>
+        <div class="sec-lbl">Asset Types</div>
+        <div class="legend-wrap" id="type-legend"></div>
+        <div class="sec-lbl">Map Elements</div>
+        <div class="legend-wrap">
+          <div class="leg-item"><span class="leg-sq" style="background:var(--teal);opacity:.5"></span>MRT / LRT Lines</div>
+          <div class="leg-item"><span class="leg-sq" style="background:var(--orange);opacity:.5"></span>Major Roads</div>
+          <div class="leg-item"><span class="leg-sq" style="background:var(--green);opacity:.4"></span>Parks & Green Spaces</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ RIGHT PANEL ══ -->
+    <div id="rpanel">
+      <div class="pnl-hdr">
+        <div class="pnl-title">Asset Detail</div>
+        <div class="pnl-close" onclick="togglePanel('r')">✕</div>
+      </div>
+      <div class="tabs">
+        <div class="tab act" onclick="swTab('detail','dt-info')">Info</div>
+        <div class="tab"     onclick="swTab('detail','dt-history')">History</div>
+        <div class="tab"     onclick="swTab('detail','dt-works')">Works</div>
+      </div>
+
+      <div class="tb act" id="dt-info">
+        <div id="detail-placeholder" style="padding:40px 20px;text-align:center;color:var(--t4)">
+          <div style="font-size:32px;margin-bottom:10px">📍</div>
+          <div style="font-family:'Rajdhani',sans-serif;font-size:14px;letter-spacing:.5px">Select an asset on the map</div>
+          <div style="font-size:11px;margin-top:5px">Click any marker to view details</div>
+        </div>
+        <div id="detail-content" style="display:none"></div>
+      </div>
+      <div class="tb" id="dt-history"><div id="history-content" style="padding:10px"></div></div>
+      <div class="tb" id="dt-works"><div id="works-content" style="padding:10px"></div></div>
+    </div>
+
+  </div><!-- /main -->
+
+  <!-- MOBILE BOTTOM NAV -->
+  <nav id="botnav">
+    <button class="bnbtn act" id="bn-map" onclick="mobTab('map')">
+      <svg viewBox="0 0 24 24"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6z"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>Map
+    </button>
+    <button class="bnbtn" id="bn-assets" onclick="mobTab('assets')">
+      <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>Assets
+    </button>
+    <button class="bnbtn" id="bn-detail" onclick="mobTab('detail')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>Detail
+    </button>
+    <button class="bnbtn" id="bn-layers" onclick="mobTab('layers')">
+      <svg viewBox="0 0 24 24"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>Layers
+    </button>
+  </nav>
+</div>
+
+<!-- MOBILE SHEET -->
+<div id="sheet">
+  <div class="sh-handle" onclick="closeSheet()"></div>
+  <div id="sheetbody"></div>
+</div>
+
+<script>
+// ─────────────────────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────────────────────
+const ASSET_TYPES = {
+  road:     {label:"Roads",           icon:"🛣️",  color:"#fb923c", rgb:"251,146,60"},
+  bridge:   {label:"Bridges",         icon:"🌉",  color:"#60a5fa", rgb:"96,165,250"},
+  drain:    {label:"Drainage",        icon:"🌊",  color:"#2dd4bf", rgb:"45,212,191"},
+  park:     {label:"Parks/Trees",     icon:"🌳",  color:"#4ade80", rgb:"74,222,128"},
+  light:    {label:"Street Lights",   icon:"💡",  color:"#fde047", rgb:"253,224,71"},
+  bench:    {label:"Street Furniture",icon:"🪑",  color:"#c084fc", rgb:"192,132,252"},
+  sign:     {label:"Road Signs",      icon:"🚧",  color:"#f87171", rgb:"248,113,113"},
+  cctv:     {label:"CCTV / Safety",   icon:"📷",  color:"#38bdf8", rgb:"56,189,248"},
+  pump:     {label:"Pumping Stations",icon:"⚙️",  color:"#a78bfa", rgb:"167,139,250"},
+  shelter:  {label:"Bus Shelters",    icon:"🚌",  color:"#fb7185", rgb:"251,113,133"},
+};
+
+const STATUS_COLOR = {
+  ok:"#00d68f", warn:"#ffb340", crit:"#ff4757", plan:"#a78bfa"
+};
+
+// Singapore asset data (representative sample)
+const ASSETS = [
+  // ROADS
+  {id:"RD-001",type:"road",name:"Orchard Road Resurfacing Zone A",addr:"Orchard Rd / Paterson Rd junction",lat:1.3048,lon:103.8318,status:"warn",age:8,lastMaint:"2023-09-12",nextMaint:"2024-06-01",ward:"Tanglin",cost:"$820K",priority:"Medium",desc:"Scheduled resurfacing due to surface cracking. Traffic management plan in place.",history:[{d:"2024-02-10",act:"Inspection",note:"Surface cracking identified, severity 3/5"},{d:"2023-09-12",act:"Patching",note:"Emergency pothole repairs completed"},{d:"2022-04-05",act:"Inspection",note:"Annual condition survey — minor wear"}],works:[{id:"WO-2024-112",title:"Surface Resurfacing",status:"Planned",target:"2024-06-01",contractor:"ST Engineering"},{id:"WO-2024-089",title:"Drainage Check",status:"Complete",target:"2024-01-15",contractor:"PUB Contractor"}]},
+  {id:"RD-002",type:"road",name:"Bukit Timah Rd Widening",addr:"Bukit Timah Rd near Sixth Ave",lat:1.3230,lon:103.7980,status:"plan",age:25,lastMaint:"2022-11-20",nextMaint:"2024-08-15",ward:"Bukit Timah",cost:"$2.4M",priority:"High",desc:"Road widening project under planning to ease peak-hour congestion.",history:[{d:"2024-01-08",act:"Survey",note:"Traffic impact assessment completed"},{d:"2023-10-20",act:"Planning",note:"URA alignment approved"}],works:[{id:"WO-2024-201",title:"Road Widening Phase 1",status:"Planned",target:"2024-08-15",contractor:"TBA"},{id:"WO-2024-198",title:"Utility Diversion",status:"Planned",target:"2024-07-01",contractor:"SingTel/SP Group"}]},
+  {id:"RD-003",type:"road",name:"Tampines Ave 10 Pothole Repairs",addr:"Tampines Ave 10 near Blk 812",lat:1.3540,lon:103.9440,status:"crit",age:12,lastMaint:"2023-06-01",nextMaint:"2024-03-10",ward:"Tampines",cost:"$45K",priority:"Urgent",desc:"Multiple potholes reported by residents. Safety risk for cyclists and motorcyclists.",history:[{d:"2024-03-01",act:"Report",note:"15 pothole complaints logged via OneService"},{d:"2023-12-15",act:"Inspection",note:"Surface condition rated 2/5"}],works:[{id:"WO-2024-044",title:"Emergency Pothole Repair",status:"In Progress",target:"2024-03-10",contractor:"AECOM"}]},
+  // BRIDGES
+  {id:"BR-001",type:"bridge",name:"Cavenagh Bridge",addr:"Cavenagh Bridge, Singapore River",lat:1.2886,lon:103.8508,status:"ok",age:152,lastMaint:"2023-08-15",nextMaint:"2025-08-01",ward:"Museum",cost:"$350K",priority:"Low",desc:"Heritage bridge built 1869. Annual inspection passed. Structural integrity confirmed.",history:[{d:"2023-08-15",act:"Inspection",note:"Annual structural inspection — all clear"},{d:"2022-08-10",act:"Painting",note:"Anti-corrosion treatment applied"},{d:"2021-09-01",act:"Inspection",note:"Heritage conservation review completed"}],works:[{id:"WO-2025-001",title:"Heritage Maintenance",status:"Planned",target:"2025-08-01",contractor:"NHB Contractor"}]},
+  {id:"BR-002",type:"bridge",name:"Henderson Waves Bridge",addr:"Henderson Rd, Southern Ridges",lat:1.2803,lon:103.8120,status:"ok",age:16,lastMaint:"2024-01-20",nextMaint:"2025-01-01",ward:"Queenstown",cost:"$180K",priority:"Low",desc:"Iconic pedestrian bridge. Recent inspection confirmed excellent condition.",history:[{d:"2024-01-20",act:"Inspection",note:"Bi-annual inspection — no issues found"},{d:"2023-07-12",act:"Lighting Check",note:"LED replacement on wave sections"}],works:[]},
+  {id:"BR-003",type:"bridge",name:"Geylang River Bridge GR-14",addr:"Geylang Rd / Circuit Rd",lat:1.3185,lon:103.8825,status:"warn",age:34,lastMaint:"2023-05-08",nextMaint:"2024-05-01",ward:"Geylang",cost:"$420K",priority:"Medium",desc:"Corrosion detected on bearing supports. Maintenance window scheduled.",history:[{d:"2023-11-14",act:"Inspection",note:"Corrosion on 2 of 8 bearing supports"},{d:"2023-05-08",act:"Patch Repair",note:"Minor crack sealing completed"}],works:[{id:"WO-2024-067",title:"Bearing Replacement",status:"Planned",target:"2024-05-01",contractor:"Mott MacDonald"}]},
+  // DRAINAGE
+  {id:"DR-001",type:"drain",name:"Kallang River Drain Inspection",addr:"Kallang River near Dakota Crescent",lat:1.3063,lon:103.8735,status:"ok",age:18,lastMaint:"2024-02-01",nextMaint:"2024-08-01",ward:"Kallang",cost:"$60K",priority:"Low",desc:"Scheduled bi-annual inspection completed. Flow capacity at 92% design level.",history:[{d:"2024-02-01",act:"Inspection",note:"Siltation at 8% — within acceptable range"},{d:"2023-08-15",act:"De-silting",note:"1,200m³ silt removed"}],works:[{id:"WO-2024-145",title:"Bi-Annual Inspection",status:"Scheduled",target:"2024-08-01",contractor:"PUB"}]},
+  {id:"DR-002",type:"drain",name:"Bukit Batok Drain Blockage",addr:"Bukit Batok West Ave 6",lat:1.3480,lon:103.7500,status:"crit",age:22,lastMaint:"2023-10-10",nextMaint:"2024-03-15",ward:"Bukit Batok",cost:"$90K",priority:"Urgent",desc:"Significant siltation and debris blockage. High flood risk during heavy rain events.",history:[{d:"2024-02-28",act:"Alert",note:"Automated sensor detected flow obstruction"},{d:"2023-10-10",act:"Clearing",note:"Emergency clearing after flood event"}],works:[{id:"WO-2024-038",title:"Emergency Drain Clearing",status:"In Progress",target:"2024-03-15",contractor:"PUB Contractor"}]},
+  // PARKS
+  {id:"PK-001",type:"park",name:"East Coast Park Promenade Trees",addr:"East Coast Park Service Rd",lat:1.3005,lon:103.9050,status:"ok",age:30,lastMaint:"2024-01-15",nextMaint:"2024-07-01",ward:"Bedok",cost:"$120K",priority:"Low",desc:"Annual tree audit completed. 6 trees flagged for selective pruning. Park condition excellent.",history:[{d:"2024-01-15",act:"Tree Audit",note:"487 trees assessed, 6 flagged for pruning"},{d:"2023-07-10",act:"Pruning",note:"Crown reduction on 12 rain trees"}],works:[{id:"WO-2024-099",title:"Selective Pruning",status:"Scheduled",target:"2024-07-01",contractor:"NParks"}]},
+  {id:"PK-002",type:"park",name:"Bishan-Ang Mo Kio Park Restoration",addr:"Bishan-AMK Park, Ang Mo Kio Ave 1",lat:1.3620,lon:103.8380,status:"plan",age:3,lastMaint:"2024-02-20",nextMaint:"2024-09-01",ward:"Ang Mo Kio",cost:"$1.8M",priority:"Medium",desc:"Phase 2 naturalisation of river bank. Eco-corridor enhancement project.",history:[{d:"2024-02-20",act:"EIA",note:"Environmental impact assessment approved"},{d:"2024-01-05",act:"Planning",note:"Tender for planting works issued"}],works:[{id:"WO-2024-188",title:"River Bank Naturalisation",status:"Planned",target:"2024-09-01",contractor:"Cityneon"}]},
+  // STREET LIGHTS
+  {id:"SL-001",type:"light",name:"Raffles Place LED Upgrade",addr:"Raffles Place MRT Circle",lat:1.2836,lon:103.8513,status:"ok",age:2,lastMaint:"2024-01-08",nextMaint:"2025-01-08",ward:"Raffles Place",cost:"$280K",priority:"Low",desc:"LED smart-lighting upgrade completed 2022. Remote dimming operational.",history:[{d:"2024-01-08",act:"Inspection",note:"Annual check — all 48 units operational"},{d:"2023-06-15",act:"Firmware Update",note:"Smart control firmware v3.2 deployed"}],works:[]},
+  {id:"SL-002",type:"light",name:"Woodlands Ave 3 Light Outage",addr:"Woodlands Ave 3 between Blk 604-618",lat:1.4360,lon:103.7860,status:"crit",age:14,lastMaint:"2023-11-01",nextMaint:"2024-03-05",ward:"Woodlands",cost:"$35K",priority:"Urgent",desc:"7 consecutive street lights non-functional. Cable fault suspected. Safety concern for pedestrians.",history:[{d:"2024-02-25",act:"Report",note:"Multiple resident complaints via MyENV app"},{d:"2024-02-26",act:"Inspection",note:"Cable fault confirmed at junction box"}],works:[{id:"WO-2024-029",title:"Cable Fault Repair",status:"In Progress",target:"2024-03-05",contractor:"SP PowerGrid"}]},
+  // STREET FURNITURE
+  {id:"SF-001",type:"bench",name:"Marina Bay Waterfront Benches",addr:"Marina Promenade near Helix Bridge",lat:1.2893,lon:103.8610,status:"ok",age:6,lastMaint:"2023-12-01",nextMaint:"2024-12-01",ward:"Marina South",cost:"$45K",priority:"Low",desc:"Annual inspection. All 24 benches and 8 planters in excellent condition.",history:[{d:"2023-12-01",act:"Inspection",note:"Annual check — all items passed"},{d:"2023-03-10",act:"Cleaning",note:"Pressure washing and sealant applied"}],works:[]},
+  // SIGNS
+  {id:"SG-001",type:"sign",name:"CTE Expressway Signs Replacement",addr:"CTE near Thomson flyover",lat:1.3310,lon:103.8320,status:"warn",age:18,lastMaint:"2023-07-20",nextMaint:"2024-04-01",ward:"Thomson",cost:"$640K",priority:"Medium",desc:"Retroreflectivity below LTA standards on 12 overhead gantry signs.",history:[{d:"2023-12-08",act:"Inspection",note:"Retroreflectivity survey: 12 signs below threshold"},{d:"2023-07-20",act:"Cleaning",note:"Sign face cleaning and inspection"}],works:[{id:"WO-2024-071",title:"Sign Panel Replacement",status:"Planned",target:"2024-04-01",contractor:"LTA Contractor"}]},
+  // CCTV
+  {id:"CC-001",type:"cctv",name:"Yishun Town CCTV Network",addr:"Yishun Ring Rd / Yishun Ave 2",lat:1.4270,lon:103.8360,status:"ok",age:4,lastMaint:"2024-02-10",nextMaint:"2024-08-10",ward:"Yishun",cost:"$380K",priority:"Low",desc:"42-camera network. All units online. Recent firmware update applied.",history:[{d:"2024-02-10",act:"Maintenance",note:"Firmware update and lens cleaning"},{d:"2023-08-15",act:"Inspection",note:"Full network health check — 42/42 operational"}],works:[]},
+  // PUMPING STATIONS
+  {id:"PS-001",type:"pump",name:"Paya Lebar Pumping Station",addr:"Paya Lebar Rd near Still Rd",lat:1.3168,lon:103.9020,status:"warn",age:28,lastMaint:"2024-01-30",nextMaint:"2024-04-15",ward:"Paya Lebar",cost:"$1.2M",priority:"High",desc:"Pump Unit 2 showing elevated vibration. Bearing replacement recommended before monsoon season.",history:[{d:"2024-01-30",act:"Inspection",note:"Vibration analysis: Unit 2 bearing wear detected"},{d:"2023-09-12",act:"Servicing",note:"Impeller and seal replacement on Unit 1"}],works:[{id:"WO-2024-055",title:"Bearing Replacement U2",status:"Scheduled",target:"2024-04-15",contractor:"KSB Pumps"}]},
+  // BUS SHELTERS
+  {id:"BS-001",type:"shelter",name:"Ang Mo Kio Ave 1 Bus Shelters",addr:"Ang Mo Kio Ave 1 (stops 55189-55193)",lat:1.3700,lon:103.8490,status:"ok",age:7,lastMaint:"2023-11-20",nextMaint:"2024-11-20",ward:"Ang Mo Kio",cost:"$88K",priority:"Low",desc:"5 bus shelters. Annual inspection passed. Real-time arrival boards operational.",history:[{d:"2023-11-20",act:"Inspection",note:"All 5 shelters — structure OK, panels clean"},{d:"2023-04-08",act:"Repair",note:"1 panel replaced due to vandalism"}],works:[]},
+  {id:"BS-002",type:"shelter",name:"Jurong East MRT Bus Interchange",addr:"Jurong East St 13 Bus Interchange",lat:1.3330,lon:103.7420,status:"plan",age:22,lastMaint:"2023-08-01",nextMaint:"2024-06-01",ward:"Jurong East",cost:"$4.2M",priority:"High",desc:"Full interchange modernisation project. New smart bus stops with USB charging and Wi-Fi.",history:[{d:"2024-02-15",act:"Planning",note:"Tender awarded to Boustead Projects"},{d:"2023-08-01",act:"Inspection",note:"Existing structure assessed — replacement recommended"}],works:[{id:"WO-2024-220",title:"Interchange Modernisation",status:"Planned",target:"2024-06-01",contractor:"Boustead Projects"}]},
+];
+
+// Layer groups (for toggle)
+const LAYERS = [
+  {id:"assets",   name:"All Assets",       icon:"📌", on:true},
+  {id:"mrt",      name:"MRT Lines",        icon:"🚇", on:true},
+  {id:"roads",    name:"Major Roads",      icon:"🛣️",  on:false},
+  {id:"zones",    name:"Planning Zones",   icon:"🗺️",  on:false},
+  {id:"flood",    name:"Flood Risk Areas", icon:"🌊", on:false},
+  {id:"heatmap",  name:"Density Heatmap",  icon:"🔥", on:false},
+];
+
+// ─────────────────────────────────────────────────────────────
+// STATE
+// ─────────────────────────────────────────────────────────────
+let selectedAsset = null;
+let activeFilters = new Set(Object.keys(ASSET_TYPES));
+let layerState    = {};
+let markers       = {};
+let markerLayer, mrtLayer, roadLayer, heatLayer;
+let basemapDark   = true;
+let tileLayer;
+
+LAYERS.forEach(l => layerState[l.id] = l.on);
+
+// ─────────────────────────────────────────────────────────────
+// MAP INIT
+// ─────────────────────────────────────────────────────────────
+const map = L.map('map', {zoomControl: true, attributionControl: true})
+              .setView([1.3521, 103.8198], 13);
+map.zoomControl.setPosition('bottomleft');
+
+tileLayer = L.tileLayer(
+  'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+  {attribution:'© OpenStreetMap © CARTO', maxZoom:19}
+).addTo(map);
+
+markerLayer = L.layerGroup().addTo(map);
+
+// Sample MRT lines (simplified)
+mrtLayer = L.layerGroup();
+const mrtLines = [
+  {coords:[[1.2942,103.8394],[1.2995,103.8468],[1.3036,103.8357],[1.3063,103.8260]],color:"#ff0000",name:"NS Line"},
+  {coords:[[1.3354,103.7423],[1.3330,103.7420],[1.3180,103.7500],[1.3050,103.7700],[1.2942,103.7780]],color:"#009900",name:"EW Line"},
+  {coords:[[1.3354,103.7423],[1.3400,103.7550],[1.3480,103.7640],[1.3620,103.8380],[1.3756,103.8491]],color:"#9B2335",name:"NS Line (North)"},
+  {coords:[[1.2836,103.8513],[1.2893,103.8610],[1.3063,103.8735],[1.3185,103.8825]],color:"#FA9E0D",name:"CC Line"},
+  {coords:[[1.3354,103.7423],[1.3541,103.7486],[1.3700,103.7610],[1.3900,103.7870],[1.4168,103.8673]],color:"#748477",name:"BP/SK Line"},
+];
+mrtLines.forEach(l => {
+  L.polyline(l.coords, {color:l.color, weight:3, opacity:.75}).addTo(mrtLayer);
+});
+mrtLayer.addTo(map);
+
+// ─────────────────────────────────────────────────────────────
+// BUILD MARKERS
+// ─────────────────────────────────────────────────────────────
+function statusColor(s) { return STATUS_COLOR[s] || '#fff'; }
+function statusLabel(s) {
+  return {ok:"Operational",warn:"Maintenance",crit:"Critical",plan:"Planned"}[s] || s;
+}
+function statusBadgeClass(s) {
+  return {ok:"badge-ok",warn:"badge-warn",crit:"badge-crit",plan:"badge-plan"}[s] || "badge-ok";
+}
+
+function buildMarker(asset) {
+  const col  = statusColor(asset.status);
+  const type = ASSET_TYPES[asset.type];
+  const icon = L.divIcon({
+    className: '',
+    iconSize:  [36, 36],
+    iconAnchor:[18, 18],
+    html: `<div style="
+      width:34px;height:34px;border-radius:50%;
+      background:rgba(6,10,15,.85);
+      border:2px solid ${col};
+      display:flex;align-items:center;justify-content:center;
+      font-size:15px;cursor:pointer;
+      box-shadow:0 0 0 3px ${col}28,0 2px 10px rgba(0,0,0,.5);
+      transition:transform .15s;
+    ">${type.icon}</div>`
+  });
+  const m = L.marker([asset.lat, asset.lon], {icon});
+  m.bindPopup(() => buildPopupHTML(asset), {maxWidth:260, className:'asset-popup'});
+  m.on('click', () => selectAsset(asset));
+  markers[asset.id] = m;
+  return m;
+}
+
+function buildPopupHTML(a) {
+  const t = ASSET_TYPES[a.type];
+  const c = statusColor(a.status);
+  return `<div class="pop-inner">
+    <div class="pop-head">
+      <div class="pop-icon">${t.icon}</div>
+      <div>
+        <div class="pop-title">${a.name.length>32?a.name.slice(0,30)+'…':a.name}</div>
+        <div class="pop-sub">${a.id} · ${t.label}</div>
+      </div>
+    </div>
+    <div class="pop-grid">
+      <div class="pop-kv">
+        <div class="pop-kv-l">Status</div>
+        <div class="pop-kv-v" style="color:${c}">${statusLabel(a.status)}</div>
+      </div>
+      <div class="pop-kv">
+        <div class="pop-kv-l">Ward</div>
+        <div class="pop-kv-v">${a.ward}</div>
+      </div>
+      <div class="pop-kv">
+        <div class="pop-kv-l">Age</div>
+        <div class="pop-kv-v">${a.age} yrs</div>
+      </div>
+      <div class="pop-kv">
+        <div class="pop-kv-l">Priority</div>
+        <div class="pop-kv-v">${a.priority}</div>
+      </div>
+    </div>
+    <button class="pop-btn" onclick="selectAsset(ASSETS.find(x=>x.id==='${a.id}'));map.closePopup()">
+      📋 View Full Details
+    </button>
+  </div>`;
+}
+
+function renderMarkers() {
+  markerLayer.clearLayers();
+  let ok=0, warn=0, crit=0, plan=0;
+  ASSETS.forEach(a => {
+    if (!activeFilters.has(a.type)) return;
+    buildMarker(a).addTo(markerLayer);
+    if (a.status==='ok')   ok++;
+    if (a.status==='warn') warn++;
+    if (a.status==='crit') crit++;
+    if (a.status==='plan') plan++;
+  });
+  document.getElementById('sb-ok').textContent   = ok;
+  document.getElementById('sb-warn').textContent  = warn;
+  document.getElementById('sb-crit').textContent  = crit;
+  document.getElementById('sb-plan').textContent  = plan;
+  document.getElementById('st-total').textContent = ok+warn+crit+plan;
+  document.getElementById('st-crit2').textContent = warn+crit;
+  const pct = ((warn+crit)/(ok+warn+crit+plan||1)*100).toFixed(0);
+  document.getElementById('st-crit-bar').style.width = pct+'%';
+  document.getElementById('hdr-count').textContent = (ok+warn+crit+plan)+' Assets';
+}
+
+// ─────────────────────────────────────────────────────────────
+// FILTER CHIPS
+// ─────────────────────────────────────────────────────────────
+function buildFilterChips() {
+  const el = document.getElementById('filter-chips');
+  el.innerHTML = Object.entries(ASSET_TYPES).map(([key, t]) => {
+    const count = ASSETS.filter(a=>a.type===key).length;
+    const on    = activeFilters.has(key);
+    return `<div class="fchip ${on?'on':''}" data-type="${key}"
+      style="--chip-c:${t.color};--chip-rgb:${t.rgb}"
+      onclick="toggleFilter('${key}')">
+      <div class="fchip-dot"></div>
+      <div class="fchip-lbl">${t.label}</div>
+      <div class="fchip-count">${count}</div>
+    </div>`;
+  }).join('');
+}
+
+window.toggleFilter = function(type) {
+  if (activeFilters.has(type)) activeFilters.delete(type);
+  else activeFilters.add(type);
+  buildFilterChips();
+  renderMarkers();
+  buildAssetList();
+};
+
+// ─────────────────────────────────────────────────────────────
+// ASSET LIST
+// ─────────────────────────────────────────────────────────────
+function buildAssetList() {
+  const el = document.getElementById('asset-list');
+  const visible = ASSETS.filter(a => activeFilters.has(a.type));
+  el.innerHTML = visible.map(a => {
+    const t   = ASSET_TYPES[a.type];
+    const sel = selectedAsset && selectedAsset.id === a.id;
+    return `<div class="asset-item ${sel?'selected':''}" onclick="selectAsset(ASSETS.find(x=>x.id==='${a.id}'))">
+      <div class="ai-icon">${t.icon}</div>
+      <div class="ai-body">
+        <div class="ai-name">${a.name}</div>
+        <div class="ai-meta">${a.id} · ${a.ward}</div>
+      </div>
+      <div class="ai-badge ${statusBadgeClass(a.status)}">${statusLabel(a.status)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ─────────────────────────────────────────────────────────────
+// SELECT ASSET
+// ─────────────────────────────────────────────────────────────
+window.selectAsset = function(asset) {
+  if (!asset) return;
+  selectedAsset = asset;
+  map.flyTo([asset.lat, asset.lon], 16, {duration:1.0});
+  buildDetailPanel(asset);
+  buildAssetList();
+
+  // mobile: open sheet
+  if (window.innerWidth <= 768) {
+    openDetailSheet(asset);
+  } else {
+    // ensure right panel is open
+    const rp = document.getElementById('rpanel');
+    if (rp.classList.contains('hidden')) {
+      rp.classList.remove('hidden');
+      document.getElementById('fab-rpanel').classList.add('act');
+    }
+    // switch to info tab
+    swTab('detail','dt-info');
+  }
+};
+
+function buildDetailPanel(a) {
+  const t  = ASSET_TYPES[a.type];
+  const c  = statusColor(a.status);
+
+  // Info tab
+  document.getElementById('detail-placeholder').style.display = 'none';
+  document.getElementById('detail-content').style.display     = 'block';
+  document.getElementById('detail-content').innerHTML = `
+    <div class="det-hero">
+      <div class="det-icon">${t.icon}</div>
+      <div class="det-name">${a.name}</div>
+      <div class="det-addr">📍 ${a.addr}</div>
+      <div class="det-status" style="background:${c}18;border:1px solid ${c}44;color:${c}">
+        <div style="width:7px;height:7px;border-radius:50%;background:${c}"></div>
+        ${statusLabel(a.status)}
+      </div>
+    </div>
+    <div class="det-grid">
+      <div class="det-kv"><div class="det-kv-l">Asset ID</div><div class="det-kv-v">${a.id}</div></div>
+      <div class="det-kv"><div class="det-kv-l">Type</div><div class="det-kv-v">${t.label}</div></div>
+      <div class="det-kv"><div class="det-kv-l">Ward</div><div class="det-kv-v">${a.ward}</div></div>
+      <div class="det-kv"><div class="det-kv-l">Asset Age</div><div class="det-kv-v">${a.age} yrs</div></div>
+      <div class="det-kv"><div class="det-kv-l">Last Maint.</div><div class="det-kv-v">${a.lastMaint}</div></div>
+      <div class="det-kv"><div class="det-kv-l">Next Maint.</div><div class="det-kv-v">${a.nextMaint}</div></div>
+      <div class="det-kv"><div class="det-kv-l">Priority</div><div class="det-kv-v">${a.priority}</div></div>
+      <div class="det-kv"><div class="det-kv-l">Est. Cost</div><div class="det-kv-v">${a.cost}</div></div>
+    </div>
+    <div style="padding:8px 12px 4px">
+      <div class="sec-lbl">Description</div>
+      <div style="font-size:12px;color:var(--t2);line-height:1.6;padding:6px 10px;
+                  background:var(--raised);border:1px solid var(--line);border-radius:8px">
+        ${a.desc}
+      </div>
+    </div>
+    <div class="det-actions">
+      <button class="dact-btn dact-primary" onclick="showToast('Work order created for '+ASSETS.find(x=>x.id==='${a.id}').name)">
+        🔧 New Work Order
+      </button>
+      <button class="dact-btn dact-secondary" onclick="showToast('Report submitted for ${a.id}')">
+        📝 Report
+      </button>
+    </div>`;
+
+  // History tab
+  document.getElementById('history-content').innerHTML = `
+    <div class="sec-lbl">Maintenance History</div>
+    <div class="timeline">
+      ${a.history.map((h,i) => `
+        <div class="tl-item">
+          <div class="tl-dot-wrap">
+            <div class="tl-dot" style="background:${i===0?c:'var(--t4)'}"></div>
+            ${i<a.history.length-1?'<div class="tl-line"></div>':''}
+          </div>
+          <div class="tl-body">
+            <div class="tl-title">${h.act}</div>
+            <div class="tl-date">${h.d}</div>
+            <div class="tl-note">${h.note}</div>
+          </div>
+        </div>`).join('')}
+    </div>`;
+
+  // Works tab
+  document.getElementById('works-content').innerHTML = a.works.length === 0
+    ? `<div style="padding:30px 20px;text-align:center;color:var(--t4)">
+        <div style="font-size:26px;margin-bottom:8px">✅</div>
+        <div style="font-size:12px">No open work orders</div>
+       </div>`
+    : `<div class="sec-lbl">Work Orders</div>
+      ${a.works.map(w => `
+        <div style="background:var(--raised);border:1px solid var(--line);border-radius:8px;
+                    padding:10px 12px;margin:6px 10px;cursor:pointer"
+             onclick="showToast('Work Order ${w.id} details')">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:5px">
+            <div style="font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;color:#fff">${w.title}</div>
+            <div style="font-size:9px;padding:2px 7px;border-radius:5px;font-weight:700;
+                        background:${w.status==='Complete'?'var(--green-glow)':w.status==='In Progress'?'var(--amber-glow)':'rgba(167,139,250,.12)'};
+                        border:1px solid ${w.status==='Complete'?'rgba(0,214,143,.3)':w.status==='In Progress'?'rgba(255,179,64,.3)':'rgba(167,139,250,.3)'};
+                        color:${w.status==='Complete'?'var(--green)':w.status==='In Progress'?'var(--amber)':'var(--purple)'}">
+              ${w.status}
+            </div>
+          </div>
+          <div style="font-size:10px;color:var(--t3)">WO: ${w.id} · Target: ${w.target}</div>
+          <div style="font-size:10px;color:var(--t3);margin-top:1px">Contractor: ${w.contractor}</div>
+        </div>`).join('')}`;
+}
+
+// ─────────────────────────────────────────────────────────────
+// LAYER TOGGLES
+// ─────────────────────────────────────────────────────────────
+function buildLayerList() {
+  const el = document.getElementById('layer-list');
+  el.innerHTML = LAYERS.map(l => `
+    <div class="ltog" onclick="toggleLayer('${l.id}')">
+      <div class="ltog-ico">${l.icon}</div>
+      <div class="ltog-name">${l.name}</div>
+      <div class="sw ${l.on?'on':''}" id="sw-${l.id}"></div>
+    </div>`).join('');
+}
+
+window.toggleLayer = function(id) {
+  layerState[id] = !layerState[id];
+  const sw = document.getElementById('sw-'+id);
+  if (sw) sw.classList.toggle('on', layerState[id]);
+  LAYERS.find(l=>l.id===id).on = layerState[id];
+  applyLayers();
+};
+
+function applyLayers() {
+  // MRT
+  if (layerState.mrt) { if (!map.hasLayer(mrtLayer)) mrtLayer.addTo(map); }
+  else                { if  (map.hasLayer(mrtLayer)) map.removeLayer(mrtLayer); }
+  // Assets
+  if (layerState.assets) { if (!map.hasLayer(markerLayer)) markerLayer.addTo(map); }
+  else                   { if  (map.hasLayer(markerLayer)) map.removeLayer(markerLayer); }
+}
+
+// ─────────────────────────────────────────────────────────────
+// TYPE LEGEND
+// ─────────────────────────────────────────────────────────────
+function buildTypeLegend() {
+  const el = document.getElementById('type-legend');
+  el.innerHTML = Object.entries(ASSET_TYPES).map(([,t]) =>
+    `<div class="leg-item">
+      <span style="font-size:14px">${t.icon}</span> ${t.label}
+     </div>`).join('');
+}
+
+// ─────────────────────────────────────────────────────────────
+// PANEL TOGGLES
+// ─────────────────────────────────────────────────────────────
+window.togglePanel = function(side) {
+  const id  = side==='l'?'lpanel':'rpanel';
+  const fab = side==='l'?'fab-lpanel':'fab-rpanel';
+  const el  = document.getElementById(id);
+  const btn = document.getElementById(fab);
+  el.classList.toggle('hidden');
+  btn.classList.toggle('act', !el.classList.contains('hidden'));
+  setTimeout(()=>map.invalidateSize(),320);
+};
+
+// ─────────────────────────────────────────────────────────────
+// SEARCH
+// ─────────────────────────────────────────────────────────────
+let searchOpen = false;
+window.toggleSearch = function() {
+  searchOpen = !searchOpen;
+  document.getElementById('searchbar').style.display = searchOpen ? 'block' : 'none';
+  if (searchOpen) document.getElementById('search-input').focus();
+  else clearSearch();
+};
+
+window.clearSearch = function() {
+  document.getElementById('search-input').value = '';
+  document.getElementById('search-results').style.display = 'none';
+  document.getElementById('search-clear').style.display   = 'none';
+};
+
+document.getElementById('search-input').addEventListener('input', function() {
+  const q = this.value.trim().toLowerCase();
+  document.getElementById('search-clear').style.display = q ? 'block' : 'none';
+  if (!q) { document.getElementById('search-results').style.display='none'; return; }
+  const results = ASSETS.filter(a =>
+    a.name.toLowerCase().includes(q) ||
+    a.id.toLowerCase().includes(q)   ||
+    a.ward.toLowerCase().includes(q) ||
+    a.addr.toLowerCase().includes(q) ||
+    ASSET_TYPES[a.type].label.toLowerCase().includes(q)
+  ).slice(0,6);
+  const res = document.getElementById('search-results');
+  if (!results.length) {
+    res.style.display = 'block';
+    res.innerHTML = '<div class="sres-item" style="color:var(--t3)">No assets found</div>';
+    return;
+  }
+  res.style.display = 'block';
+  res.innerHTML = results.map(a => {
+    const t = ASSET_TYPES[a.type];
+    return `<div class="sres-item" onclick="selectAsset(ASSETS.find(x=>x.id==='${a.id}'));toggleSearch()">
+      <div class="sres-icon">${t.icon}</div>
+      <div>
+        <div class="sres-name">${a.name}</div>
+        <div class="sres-meta">${a.id} · ${a.ward} · ${statusLabel(a.status)}</div>
+      </div>
+    </div>`;
+  }).join('');
+});
+
+// ─────────────────────────────────────────────────────────────
+// BASEMAP TOGGLE
+// ─────────────────────────────────────────────────────────────
+window.toggleBasemap = function() {
+  basemapDark = !basemapDark;
+  const url = basemapDark
+    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+  map.removeLayer(tileLayer);
+  tileLayer = L.tileLayer(url, {attribution:'© OpenStreetMap © CARTO',maxZoom:19}).addTo(map);
+  tileLayer.bringToBack();
+  const btn = document.getElementById('fab-sat');
+  btn.textContent = basemapDark ? '🛰️' : '🌙';
+  showToast(basemapDark ? 'Dark basemap' : 'Light basemap');
+};
+
+// ─────────────────────────────────────────────────────────────
+// EXPORT
+// ─────────────────────────────────────────────────────────────
+window.exportView = function() {
+  const visible = ASSETS.filter(a => activeFilters.has(a.type));
+  const rows = [['ID','Name','Type','Ward','Status','Age','Last Maint','Next Maint','Cost']];
+  visible.forEach(a => rows.push([a.id,a.name,ASSET_TYPES[a.type].label,a.ward,
+    statusLabel(a.status),a.age,a.lastMaint,a.nextMaint,a.cost]));
+  const csv = rows.map(r=>r.map(v=>`"${v}"`).join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href=url; a.download='sg-assets-export.csv'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('📤 CSV exported — '+visible.length+' assets');
+};
+
+// ─────────────────────────────────────────────────────────────
+// TABS
+// ─────────────────────────────────────────────────────────────
+const tabGroups = {};
+window.swTab = function(group, id) {
+  tabGroups[group] = tabGroups[group] || {};
+  const parent = document.getElementById(id).closest('.tb').parentElement;
+  parent.querySelectorAll('.tb').forEach(el => el.classList.remove('act'));
+  parent.querySelectorAll('.tab').forEach(el => el.classList.remove('act'));
+  document.getElementById(id).classList.add('act');
+  const idx = Array.from(parent.querySelectorAll('.tb')).indexOf(document.getElementById(id));
+  const tabs = parent.querySelectorAll('.tab');
+  if (tabs[idx]) tabs[idx].classList.add('act');
+};
+
+// ─────────────────────────────────────────────────────────────
+// TOAST
+// ─────────────────────────────────────────────────────────────
+let toastTimer;
+window.showToast = function(msg) {
+  const el = document.getElementById('toast');
+  document.getElementById('toast-msg').innerHTML = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove('show'), 2500);
+};
+
+// ─────────────────────────────────────────────────────────────
+// MOBILE
+// ─────────────────────────────────────────────────────────────
+window.mobTab = function(tab) {
+  document.querySelectorAll('.bnbtn').forEach(b=>b.classList.remove('act'));
+  document.getElementById('bn-'+tab).classList.add('act');
+  if (tab==='map') { closeSheet(); return; }
+  const body = document.getElementById('sheetbody');
+  const sheet= document.getElementById('sheet');
+
+  if (tab==='assets') {
+    body.innerHTML = `
+      <div style="padding:10px 0 4px">
+        <div class="sec-lbl">Asset Categories</div>
+        <div class="filter-grid">${Array.from(document.getElementById('filter-chips').children).map(c=>c.outerHTML).join('')}</div>
+        <div class="sec-lbl">Asset List</div>
+        <div class="asset-list">
+          ${ASSETS.filter(a=>activeFilters.has(a.type)).map(a=>{
+            const t=ASSET_TYPES[a.type];
+            return `<div class="asset-item" onclick="selectAsset(ASSETS.find(x=>x.id==='${a.id}'));closeSheet()">
+              <div class="ai-icon">${t.icon}</div>
+              <div class="ai-body">
+                <div class="ai-name">${a.name}</div>
+                <div class="ai-meta">${a.id} · ${a.ward}</div>
+              </div>
+              <div class="ai-badge ${statusBadgeClass(a.status)}">${statusLabel(a.status)}</div>
+            </div>`;}).join('')}
+        </div>
+      </div>`;
+    sheet.classList.add('open');
+  } else if (tab==='detail') {
+    if (selectedAsset) {
+      openDetailSheet(selectedAsset);
+    } else {
+      body.innerHTML = `<div style="padding:40px 20px;text-align:center;color:var(--t4)">
+        <div style="font-size:32px;margin-bottom:10px">📍</div>
+        <div style="font-size:13px">Tap a marker on the map first</div>
+      </div>`;
+      sheet.classList.add('open');
+    }
+  } else if (tab==='layers') {
+    body.innerHTML = `<div style="padding:6px 0">
+      <div class="sec-lbl">Map Layers</div>
+      ${LAYERS.map(l=>`<div class="ltog" onclick="toggleLayer('${l.id}');this.querySelector('.sw').classList.toggle('on')">
+        <div class="ltog-ico">${l.icon}</div>
+        <div class="ltog-name">${l.name}</div>
+        <div class="sw ${l.on?'on':''}" id="sw-m-${l.id}"></div>
+      </div>`).join('')}
+    </div>`;
+    sheet.classList.add('open');
+  }
+};
+
+function openDetailSheet(a) {
+  buildDetailPanel(a);
+  const body  = document.getElementById('sheetbody');
+  const t     = ASSET_TYPES[a.type];
+  const c     = statusColor(a.status);
+  body.innerHTML = `
+    <div class="det-hero">
+      <div class="det-icon">${t.icon}</div>
+      <div class="det-name">${a.name}</div>
+      <div class="det-addr">📍 ${a.addr}</div>
+      <div class="det-status" style="background:${c}18;border:1px solid ${c}44;color:${c}">
+        <div style="width:7px;height:7px;border-radius:50%;background:${c}"></div>
+        ${statusLabel(a.status)} · ${a.id}
+      </div>
+    </div>
+    <div class="det-grid">
+      <div class="det-kv"><div class="det-kv-l">Ward</div><div class="det-kv-v">${a.ward}</div></div>
+      <div class="det-kv"><div class="det-kv-l">Age</div><div class="det-kv-v">${a.age} yrs</div></div>
+      <div class="det-kv"><div class="det-kv-l">Last Maint.</div><div class="det-kv-v">${a.lastMaint}</div></div>
+      <div class="det-kv"><div class="det-kv-l">Next Maint.</div><div class="det-kv-v">${a.nextMaint}</div></div>
+      <div class="det-kv"><div class="det-kv-l">Priority</div><div class="det-kv-v">${a.priority}</div></div>
+      <div class="det-kv"><div class="det-kv-l">Est. Cost</div><div class="det-kv-v">${a.cost}</div></div>
+    </div>
+    <div style="padding:0 12px 4px">
+      <div style="font-size:11px;color:var(--t2);background:var(--raised);border:1px solid var(--line);
+                  border-radius:8px;padding:8px 10px;line-height:1.6">${a.desc}</div>
+    </div>
+    <div style="padding:6px 12px 0">
+      <div class="sec-lbl">Maintenance History</div>
+      <div class="timeline">
+        ${a.history.map((h,i)=>`
+          <div class="tl-item">
+            <div class="tl-dot-wrap">
+              <div class="tl-dot" style="background:${i===0?c:'var(--t4)'}"></div>
+              ${i<a.history.length-1?'<div class="tl-line"></div>':''}
+            </div>
+            <div class="tl-body">
+              <div class="tl-title">${h.act}</div>
+              <div class="tl-date">${h.d}</div>
+              <div class="tl-note">${h.note}</div>
+            </div>
+          </div>`).join('')}
+      </div>
+      ${a.works.length?`<div class="sec-lbl">Work Orders</div>
+        ${a.works.map(w=>`<div style="background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:5px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <div style="font-size:12px;font-weight:600;color:#fff">${w.title}</div>
+            <div style="font-size:9px;font-weight:700;padding:2px 7px;border-radius:5px;
+                        color:${w.status==='Complete'?'var(--green)':w.status==='In Progress'?'var(--amber)':'var(--purple)'};
+                        background:${w.status==='Complete'?'var(--green-glow)':w.status==='In Progress'?'var(--amber-glow)':'rgba(167,139,250,.12)'}">
+              ${w.status}
+            </div>
+          </div>
+          <div style="font-size:10px;color:var(--t3)">${w.id} · ${w.target} · ${w.contractor}</div>
+        </div>`).join('')}`:''}
+    </div>
+    <div class="det-actions" style="margin-top:8px">
+      <button class="dact-btn dact-primary" onclick="showToast('Work order created')">🔧 New Work Order</button>
+      <button class="dact-btn dact-secondary" onclick="showToast('Report submitted')">📝 Report</button>
+    </div>`;
+  document.getElementById('sheet').classList.add('open');
+  document.querySelectorAll('.bnbtn').forEach(b=>b.classList.remove('act'));
+  document.getElementById('bn-detail').classList.add('act');
+}
+
+window.closeSheet = function() {
+  document.getElementById('sheet').classList.remove('open');
+  document.querySelectorAll('.bnbtn').forEach((b,i)=>b.classList.toggle('act',i===0));
+};
+
+// ─────────────────────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────────────────────
+buildFilterChips();
+buildLayerList();
+buildTypeLegend();
+renderMarkers();
+buildAssetList();
+
+// Auto select first critical asset on load for demo
+setTimeout(() => {
+  const firstCrit = ASSETS.find(a=>a.status==='crit');
+  if (firstCrit && window.innerWidth > 768) {
+    selectAsset(firstCrit);
+    showToast('⚠️ '+firstCrit.name+' needs urgent attention');
+  }
+}, 800);
+
+window.addEventListener('resize', ()=>map.invalidateSize());
+</script>
+</body>
+</html>
